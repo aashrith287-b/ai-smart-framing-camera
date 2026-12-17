@@ -1,0 +1,6 @@
+// Copy this file to Local.xcconfig (gitignored) and fill in your local Apple signing values.
+// Never commit Local.xcconfig or personal Apple Developer Team / bundle prefixes.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+FRAMELAB_BUNDLE_ID_PREFIX = com.example
+FRAMELAB_APP_GROUP = group.$(FRAMELAB_BUNDLE_ID_PREFIX).framelab
