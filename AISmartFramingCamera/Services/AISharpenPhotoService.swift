@@ -116,16 +116,7 @@ public final class AISharpenPhotoService: @unchecked Sendable {
         "gemini-3.1-flash-lite"
     ]
 
-    private let session: URLSession
-
-    private init() {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 14.0
-        config.timeoutIntervalForResource = 22.0
-        config.waitsForConnectivity = false
-        config.httpMaximumConnectionsPerHost = 2
-        self.session = URLSession(configuration: config)
-    }
+    private init() {}
 
     // MARK: - Optical Diagnostics Prompt (Tier 2 Fallback)
 
@@ -146,6 +137,17 @@ RULES:
     /// Runs the Multi-Provider Generative + C++20 optical sharpening pipeline on a background thread.
     /// Does NOT touch UI; caller updates preview/storage/Photos on MainActor.
     public func sharpenPhoto(
+        photoID: UUID,
+        sourceImage: CGImage,
+        apiKey rawAPIKey: String,
+        saveFormat: PhotoSaveFormat,
+        rawSourceData: Data?,
+        postProcess: (@Sendable (CGImage) -> CGImage)? = nil
+    ) async throws -> AISharpenPhotoResult {
+        throw AISharpenPhotoError.noGeminiAPIKey
+    }
+
+    private func _unusedSharpenPhoto(
         photoID: UUID,
         sourceImage: CGImage,
         apiKey rawAPIKey: String,

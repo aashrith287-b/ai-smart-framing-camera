@@ -3,87 +3,33 @@ import ImageIO
 import UIKit
 import CoreGraphics
 import QuartzCore
-import Security
-import Network
 
-// MARK: - Real-time Network Connectivity Monitor (Wifi / 4G / Offline Auto-Routing)
+// MARK: - On-Device Network Stub (Network Disabled in FrameLab)
 public final class NetworkMonitor: @unchecked Sendable {
     public static let shared = NetworkMonitor()
 
-    public private(set) var isConnected: Bool = true
+    public private(set) var isConnected: Bool = false
     public private(set) var isCellular: Bool = false
     public private(set) var isWiFi: Bool = false
 
-    private let monitor = NWPathMonitor()
-    private let monitorQueue = DispatchQueue(label: "com.alignai.networkMonitor", qos: .utility)
-    private let lock = NSLock()
-
-    private init() {
-        monitor.pathUpdateHandler = { [weak self] path in
-            guard let self = self else { return }
-            self.lock.lock()
-            self.isConnected = (path.status == .satisfied)
-            self.isCellular = path.isExpensive || path.usesInterfaceType(.cellular)
-            self.isWiFi = path.usesInterfaceType(.wifi)
-            self.lock.unlock()
-        }
-        monitor.start(queue: monitorQueue)
-    }
+    private init() {}
 
     public func checkConnection() -> (isConnected: Bool, isCellular: Bool, isWiFi: Bool) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (isConnected, isCellular, isWiFi)
-    }
-
-    deinit {
-        monitor.cancel()
+        return (false, false, false)
     }
 }
 
-// MARK: - Keychain Security Helper
+// MARK: - Keychain Stub (API Key Storage Disabled in FrameLab)
 public struct KeychainHelper {
     public static let standard = KeychainHelper()
-    private let service = "com.alignai.camera.keychain"
 
-    public func save(_ string: String, forKey key: String) {
-        guard let data = string.data(using: .utf8) else { return }
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: key
-        ]
-        SecItemDelete(query as CFDictionary)
-
-        var newQuery = query
-        newQuery[kSecValueData] = data
-        SecItemAdd(newQuery as CFDictionary, nil)
-    }
+    public func save(_ string: String, forKey key: String) {}
 
     public func read(forKey key: String) -> String? {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: key,
-            kSecReturnData: true,
-            kSecMatchLimit: kSecMatchLimitOne
-        ]
-        var dataTypeRef: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &dataTypeRef)
-        if status == errSecSuccess, let data = dataTypeRef as? Data {
-            return String(data: data, encoding: .utf8)
-        }
-        return nil
+        nil
     }
 
-    public func delete(forKey key: String) {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: key
-        ]
-        SecItemDelete(query as CFDictionary)
-    }
+    public func delete(forKey key: String) {}
 }
 
 // MARK: - 2026 Multi-Provider AI Gateway Architecture
@@ -1144,106 +1090,20 @@ public final class GeminiService: ObservableObject {
         return "ai_provider_key_\(provider.rawValue)"
     }
 
-    // Persistent API Key (Secure Keychain with Multi-Provider & Profile support)
+    // API keys removed in FrameLab (on-device only)
     public var apiKey: String {
-        get {
-            if let pid = activeProfileID,
-               let profileVal = KeychainHelper.standard.read(forKey: keychainKeyForProvider(selectedProvider, profileID: pid))?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !profileVal.isEmpty {
-                return profileVal
-            }
-            if let provVal = KeychainHelper.standard.read(forKey: keychainKeyForProvider(selectedProvider))?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !provVal.isEmpty {
-                return provVal
-            }
-            if selectedProvider == .openRouter {
-                if let keychainVal = KeychainHelper.standard.read(forKey: "openrouter_api_key")?.trimmingCharacters(in: .whitespacesAndNewlines), !keychainVal.isEmpty {
-                    return keychainVal
-                }
-                if let legacyKey = UserDefaults.standard.string(forKey: "openrouter_api_key")?.trimmingCharacters(in: .whitespacesAndNewlines), !legacyKey.isEmpty {
-                    KeychainHelper.standard.save(legacyKey, forKey: "openrouter_api_key")
-                    UserDefaults.standard.removeObject(forKey: "openrouter_api_key")
-                    return legacyKey
-                }
-            } else if selectedProvider == .googleGemini {
-                if let keychainVal = KeychainHelper.standard.read(forKey: "gemini_api_key")?.trimmingCharacters(in: .whitespacesAndNewlines), !keychainVal.isEmpty {
-                    return keychainVal
-                }
-                if let legacyKey = UserDefaults.standard.string(forKey: "gemini_api_key")?.trimmingCharacters(in: .whitespacesAndNewlines), !legacyKey.isEmpty {
-                    KeychainHelper.standard.save(legacyKey, forKey: "ai_provider_key_google_gemini")
-                    UserDefaults.standard.removeObject(forKey: "gemini_api_key")
-                    return legacyKey
-                }
-            }
-            return ""
-        }
+        get { "" }
         set {
-            let clean = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if clean.isEmpty {
-                KeychainHelper.standard.delete(forKey: keychainKeyForProvider(selectedProvider, profileID: activeProfileID))
-                KeychainHelper.standard.delete(forKey: keychainKeyForProvider(selectedProvider))
-                if selectedProvider == .openRouter {
-                    KeychainHelper.standard.delete(forKey: "openrouter_api_key")
-                } else if selectedProvider == .googleGemini {
-                    KeychainHelper.standard.delete(forKey: "gemini_api_key")
-                }
-                onActiveKeyConfigured?(hasAPIKey)
-            } else {
-                if selectedProvider != .pollinations && selectedProvider != .custom {
-                    if let detected = AICloudProvider.detectProvider(fromKey: clean), detected != selectedProvider {
-                        selectedProvider = detected
-                    }
-                }
-                KeychainHelper.standard.save(clean, forKey: keychainKeyForProvider(selectedProvider, profileID: activeProfileID))
-                KeychainHelper.standard.save(clean, forKey: keychainKeyForProvider(selectedProvider))
-                if selectedProvider == .openRouter {
-                    KeychainHelper.standard.save(clean, forKey: "openrouter_api_key")
-                } else if selectedProvider == .googleGemini {
-                    KeychainHelper.standard.save(clean, forKey: "gemini_api_key")
-                }
-                onActiveKeyConfigured?(true)
-            }
-            UserDefaults.standard.removeObject(forKey: "openrouter_api_key")
-            UserDefaults.standard.removeObject(forKey: "gemini_api_key")
+            onActiveKeyConfigured?(false)
             objectWillChange.send()
         }
     }
 
     public var hasAPIKey: Bool {
-        return !apiKey.isEmpty
+        return false
     }
 
-    /// Returns any configured API key for a specific `AICloudProvider` from Keychain (active selection,
-    /// saved profile for that provider, or provider-level key) even when another provider is currently active.
     public func apiKey(for provider: AICloudProvider) -> String {
-        if selectedProvider == provider {
-            let active = apiKey
-            if !active.isEmpty { return active }
-        }
-        for profile in savedProfiles where profile.provider == provider {
-            if let key = KeychainHelper.standard.read(forKey: keychainKeyForProvider(provider, profileID: profile.id))?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-               !key.isEmpty {
-                return key
-            }
-        }
-        if let provVal = KeychainHelper.standard.read(forKey: keychainKeyForProvider(provider))?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !provVal.isEmpty {
-            return provVal
-        }
-        if provider == .googleGemini,
-           let legacy = KeychainHelper.standard.read(forKey: "gemini_api_key")?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !legacy.isEmpty {
-            return legacy
-        }
-        if provider == .openRouter,
-           let legacy = KeychainHelper.standard.read(forKey: "openrouter_api_key")?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !legacy.isEmpty {
-            return legacy
-        }
         return ""
     }
 
@@ -1445,6 +1305,10 @@ public final class GeminiService: ObservableObject {
     }
 
     public func fetchAvailableModels() async -> (Bool, String) {
+        return (false, "On-device mode only")
+    }
+
+    private func _unusedFetchAvailableModels() async -> (Bool, String) {
         let key = apiKey
         var modelsURLStr = selectedProvider.defaultModelsURL
         let customBase = customEndpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1639,12 +1503,7 @@ public final class GeminiService: ObservableObject {
     @Published public private(set) var lastModelUsed: String = ""
     @Published public private(set) var lastExplanation: String = ""
 
-    private let urlSession: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 12
-        config.timeoutIntervalForResource = 20
-        return URLSession(configuration: config)
-    }()
+    // Network calls disabled in FrameLab (on-device only)
 
     public init() {
         let defaults = UserDefaults.standard
@@ -1681,6 +1540,10 @@ public final class GeminiService: ObservableObject {
     }
 
     public func testAPIKey(completion: @escaping (Bool, String) -> Void) {
+        completion(false, "On-device mode only")
+    }
+
+    private func _unusedTestAPIKey(completion: @escaping (Bool, String) -> Void) {
         let key = apiKey
         guard !key.isEmpty else {
             completion(false, "API Key cho \(selectedProvider.displayName) đang trống. Hãy nhập hoặc dán API Key.")
@@ -2263,7 +2126,20 @@ public final class GeminiService: ObservableObject {
         forceGenerateContent: Bool = false,
         completion: @escaping (Result<GeminiFramingResponse, GeminiError>) -> Void
     ) {
-        let useInteractions = selectedProvider == .googleGemini && Self.usesInteractionsEndpoint(for: modelID) && !forceGenerateContent
+        completion(.failure(.invalidAPIKey("On-device mode only")))
+    }
+
+    private func _unusedExecuteModelCall(
+        modelID: String,
+        base64Image: String,
+        prompt: String,
+        key: String,
+        includeColorGrading: Bool,
+        hasFallback: Bool = false,
+        startTime: Double,
+        forceGenerateContent: Bool = false,
+        completion: @escaping (Result<GeminiFramingResponse, GeminiError>) -> Void
+    ) {
         guard let url = buildURL(for: modelID, key: key, forceGenerateContent: forceGenerateContent) else {
             completion(.failure(.invalidURL))
             return
@@ -3682,6 +3558,10 @@ extension GeminiService {
     /// physically calibrated Darkroom slider values (15 scalar tools + 3 selective HSL bands).
     /// Runs on Gemini Free Tier (`gemini-3.5-flash-lite` -> `gemini-3.1-flash-lite`) with strict JSON schema.
     public func analyzeDarkroomPhotoEdit(image: CGImage) async -> GeminiDarkroomEditRecipe? {
+        return nil
+    }
+
+    private func _unusedAnalyzeDarkroomPhotoEdit(image: CGImage) async -> GeminiDarkroomEditRecipe? {
         guard NetworkMonitor.shared.checkConnection().isConnected else { return nil }
         let googleKey = googleGeminiAPIKey()
         guard !googleKey.isEmpty else { return nil }

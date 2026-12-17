@@ -616,18 +616,21 @@ public enum AIComposeV2CloudProtocol {
 public final class AIComposeV2CloudAdvisor: @unchecked Sendable {
     public static let shared = AIComposeV2CloudAdvisor()
 
-    private let session: URLSession
+    public init() {}
 
-    public init() {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 9.0
-        config.timeoutIntervalForResource = 12.0
-        self.session = URLSession(configuration: config)
+    /// Cloud advisor disabled in FrameLab (on-device only).
+    public func analyze(
+        cgImage: CGImage,
+        currentZoom: CGFloat,
+        maxZoom: CGFloat,
+        lockedMainSubjectRect: CGRect?,
+        preferredGuideline: CompositionGuideline?,
+        config: AIComposeV2Config = .default
+    ) async -> AIComposeV2Result? {
+        return nil
     }
 
-    /// Requests a multi-shot V2 editorial framing plan grounded with Vision + C++20 Vision Lab telemetry.
-    /// Returns `nil` cleanly on offline / auth / quota failure so caller falls back seamlessly to local AI Compose 2.
-    public func analyze(
+    private func _unusedAnalyze(
         cgImage: CGImage,
         currentZoom: CGFloat,
         maxZoom: CGFloat,
@@ -748,6 +751,17 @@ public final class AIComposeV2CloudAdvisor: @unchecked Sendable {
     /// Lightweight 1-tap Cloud Vision health check invoked from `AIComposeV2SettingsView`.
     /// Sends a minimal text-only JSON ping to verify API key, active provider, resolved model, and round-trip latency.
     public func runConnectionSelfTest(config: AIComposeV2Config) async -> AIComposeV2CloudDiagnosticResult {
+        return AIComposeV2CloudDiagnosticResult(
+            success: false,
+            providerName: "On-Device",
+            modelID: "-",
+            httpStatus: 0,
+            latencyMs: 0,
+            messageVietnamese: "FrameLab chạy hoàn toàn trên máy"
+        )
+    }
+
+    private func _unusedRunConnectionSelfTest(config: AIComposeV2Config) async -> AIComposeV2CloudDiagnosticResult {
         let snapshot = await MainActor.run { () -> (hasKey: Bool, apiKey: String, provider: AICloudProvider, customEndpoint: String, customModelName: String, selectedModel: AIVisionModel) in
             let gemini = GeminiService.shared
             return (

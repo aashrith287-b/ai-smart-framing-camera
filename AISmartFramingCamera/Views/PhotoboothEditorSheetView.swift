@@ -2602,18 +2602,11 @@ public struct PhotoboothEditorSheetView: View {
                         .aspectRatio(contentMode: .fit)
                         .padding(6)
                         .frame(maxWidth: .infinity, maxHeight: 62)
-                } else if case .online(let urlStr) = asset.source, let url = URL(string: urlStr) {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().aspectRatio(contentMode: .fit).padding(8)
-                        default:
-                            Image(systemName: "arrow.down.circle")
-                                .font(.system(size: 15))
-                                .foregroundColor(AlignTheme.studioInkTertiary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: 62)
+                } else if case .online = asset.source {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 15))
+                        .foregroundColor(AlignTheme.studioInkTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: 62)
                 }
             }
             .contentShape(Rectangle())

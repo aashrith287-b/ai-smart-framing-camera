@@ -91,26 +91,27 @@ public final class AIImageEditGateway: @unchecked Sendable {
         "black-forest-labs/flux.1-kontext-pro"
     ]
 
-    private let session: URLSession
     private let cacheLock = NSLock()
     /// Caches Gemini API key hashes that returned HTTP 429 (`limit: 0 on Free Tier`) so subsequent photos skip 429 probes.
     private var geminiFreeQuotaZeroByHash: [UInt64: Date] = [:]
     private let quotaCacheTTL: TimeInterval = 600.0
 
-    private init() {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 24.0
-        config.timeoutIntervalForResource = 36.0
-        config.waitsForConnectivity = false
-        config.httpMaximumConnectionsPerHost = 2
-        self.session = URLSession(configuration: config)
-    }
+    private init() {}
 
     // MARK: - Public Entrypoint
 
-    /// Executes a real generative image-to-image edit across configured providers in priority order:
-    /// Pollinations (FLUX Kontext / Klein / MAI 2.7) -> Google Gemini Paid -> OpenRouter.
+    /// Cloud image edit disabled in FrameLab (on-device only).
     public func executeImageEdit(
+        cleanImage: CGImage,
+        maskGuideImage: CGImage? = nil,
+        task: AIImageEditTaskKind,
+        preferredWidth: Int? = nil,
+        preferredHeight: Int? = nil
+    ) async throws -> AIImageEditResponse {
+        throw AIImageEditGatewayError.noProviderConfigured
+    }
+
+    private func _unusedExecuteImageEdit(
         cleanImage: CGImage,
         maskGuideImage: CGImage? = nil,
         task: AIImageEditTaskKind,
@@ -275,6 +276,13 @@ public final class AIImageEditGateway: @unchecked Sendable {
     /// This solves the fundamental limitation of instruction-based editors (`FLUX.1 Kontext Pro`, etc.)
     /// that ignore disconnected separate black-and-white mask PNGs.
     public func describeMaskedEditInstruction(
+        redOverlayGuide: CGImage,
+        userPrompt: String?
+    ) async -> String? {
+        return nil
+    }
+
+    private func _unusedDescribeMaskedEditInstruction(
         redOverlayGuide: CGImage,
         userPrompt: String?
     ) async -> String? {

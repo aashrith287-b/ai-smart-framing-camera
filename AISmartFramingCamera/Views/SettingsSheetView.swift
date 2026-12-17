@@ -40,7 +40,7 @@ public struct SettingsSheetView: View {
     }
 
     private var activeAIEngineSummary: String {
-        viewModel.useGeminiForAnalysis ? geminiService.selectedProvider.shortBadge : "Trên máy"
+        "On-Device"
     }
 
     private var activeCompositionRuleSummary: String {
@@ -204,22 +204,8 @@ public struct SettingsSheetView: View {
                             // MARK: Group 3 — Dịch vụ
                             sectionHeader("Dịch vụ")
 
-                            NavigationLink(destination: FeedbackView()) {
-                                flatNavRowContent(title: "Góp ý & Hỗ trợ") {
-                                    AlignFeedbackIcon(color: .white.opacity(0.88))
-                                }
-                            }
-                            .buttonStyle(.plain)
-
-                            NavigationLink(destination: SupportDeveloperView()) {
-                                flatNavRowContent(title: "Ủng hộ tác giả") {
-                                    AlignDonateCupIcon(color: .white.opacity(0.88))
-                                }
-                            }
-                            .buttonStyle(.plain)
-
                             NavigationLink(destination: AboutAlignView()) {
-                                flatNavRowContent(title: "About Align") {
+                                flatNavRowContent(title: "About FrameLab") {
                                     AlignAboutIcon(color: .white.opacity(0.88))
                                 }
                             }
@@ -598,16 +584,14 @@ public struct AIEngineSettingsView: View {
                     .background(Color.white.opacity(0.08))
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        engineModeSwitcher
-
-                        if viewModel.useGeminiForAnalysis {
-                            cloudConfigContent
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("On-device neural and Core Image processing only. Cloud providers and API keys are disabled in FrameLab.")
+                            .font(.system(size: 14))
+                            .foregroundColor(.white.opacity(0.75))
+                            .padding(.horizontal, 20)
+                            .padding(.top, 18)
                     }
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
 
             if let msg = toastMessage {
@@ -1215,203 +1199,25 @@ public struct AIEngineSettingsView: View {
     }
 }
 
-// MARK: - REDESIGNED SUPPORT DEVELOPER VIEW (Clean Matte Minimalist + Direct VietQR)
+// MARK: - Support View Placeholder (External donations/network links removed in FrameLab)
 public struct SupportDeveloperView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var toastMessage: String? = nil
-    @State private var qrReloadID = UUID()
-
-    private let canvasColor = Color.black
-    private let accountNumber = "0344197212"
-    private let accountHolder = "TRAN VAN TRINH"
-    private let vietQRURLString = "https://img.vietqr.io/image/mbbank-0344197212-compact2.png?amount=50000&addInfo=Donate%20Align%20Camera&accountName=TRAN%20VAN%20TRINH"
 
     public init() {}
 
     public var body: some View {
         ZStack {
-            canvasColor.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // Header
-                ZStack {
-                    Text("Ủng hộ tác giả")
-                        .font(.system(size: 16.5, weight: .semibold))
-                        .foregroundColor(.white)
-
-                    HStack {
-                        AlignCircularBackButton {
-                            dismiss()
-                        }
-                        Spacer()
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 8)
-
-                Divider()
-                    .background(Color.white.opacity(0.08))
-
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        // Brand mark + 1 quiet honest line
-                        VStack(spacing: 10) {
-                            Image("AppLogo")
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 58, height: 58)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(Color.white.opacity(0.12), lineWidth: 0.6)
-                                )
-
-                            Text("Mời tác giả một ly cà phê")
-                                .font(.system(size: 15, weight: .regular))
-                                .foregroundColor(Color.white.opacity(0.68))
-                        }
-                        .padding(.top, 12)
-
-                        // Direct Clean VietQR Frame
-                        AsyncImage(url: URL(string: vietQRURLString)) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(maxWidth: 230, maxHeight: 230)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            case .failure:
-                                VStack(spacing: 10) {
-                                    Image(systemName: "wifi.slash")
-                                        .font(.system(size: 22, weight: .light))
-                                        .foregroundColor(Color.white.opacity(0.45))
-                                    Text("Không tải được mã QR")
-                                        .font(.system(size: 13))
-                                        .foregroundColor(Color.white.opacity(0.55))
-                                    Button("Thử lại") {
-                                        qrReloadID = UUID()
-                                    }
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 16)
-                                    .frame(height: 34)
-                                    .background(Capsule().fill(Color.white.opacity(0.10)))
-                                }
-                                .frame(width: 230, height: 180)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(Color.white.opacity(0.05))
-                                )
-                            default:
-                                ProgressView()
-                                    .tint(.white)
-                                    .frame(width: 230, height: 220)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .fill(Color.white.opacity(0.05))
-                                    )
-                            }
-                        }
-                        .id(qrReloadID)
-
-                        // Flat Clean Bank Info Rows (Zero Card Boxing)
-                        VStack(spacing: 0) {
-                            detailDivider
-                            bankRow(label: "Ngân hàng", value: "MB Bank")
-                            detailDivider
-                            bankRow(label: "Chủ tài khoản", value: accountHolder)
-                            detailDivider
-
-                            HStack {
-                                Text("Số tài khoản")
-                                    .font(.system(size: 14.5, weight: .regular))
-                                    .foregroundColor(Color.white.opacity(0.52))
-
-                                Spacer()
-
-                                Text(accountNumber)
-                                    .font(.system(size: 15, weight: .medium, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.94))
-
-                                Button {
-                                    UIPasteboard.general.string = accountNumber
-                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                    showToast("Đã sao chép STK: \(accountNumber)")
-                                } label: {
-                                    Text("Sao chép")
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                        .foregroundColor(.black)
-                                        .padding(.horizontal, 12)
-                                        .frame(height: 30)
-                                        .background(
-                                            Capsule()
-                                                .fill(Color(red: 0.96, green: 0.95, blue: 0.80))
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.leading, 10)
-                            }
-                            .padding(.horizontal, 20)
-                            .frame(minHeight: 54)
-
-                            detailDivider
-                        }
-
-                        Text("tranvantrinhhd@gmail.com")
-                            .font(.system(size: 12.5, design: .monospaced))
-                            .foregroundColor(Color.white.opacity(0.32))
-                            .padding(.top, 4)
-                    }
-                    .padding(.bottom, 32)
-                }
-            }
-
-            if let msg = toastMessage {
-                VStack {
-                    Spacer()
-                    ToastBanner(message: msg)
-                        .padding(.bottom, 24)
-                }
-                .allowsHitTesting(false)
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text("FrameLab runs 100% on-device with no network calls.")
+                    .font(.system(size: 14))
+                    .foregroundColor(.white.opacity(0.7))
+                Button("Close") { dismiss() }
+                    .foregroundColor(.white)
             }
         }
         .preferredColorScheme(.dark)
         .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var detailDivider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.08))
-            .frame(height: 0.6)
-            .padding(.horizontal, 20)
-    }
-
-    private func bankRow(label: String, value: String) -> some View {
-        HStack {
-            Text(label)
-                .font(.system(size: 14.5, weight: .regular))
-                .foregroundColor(Color.white.opacity(0.52))
-            Spacer()
-            Text(value)
-                .font(.system(size: 14.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.92))
-        }
-        .padding(.horizontal, 20)
-        .frame(minHeight: 52)
-    }
-
-    private func showToast(_ msg: String) {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-            toastMessage = msg
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            withAnimation(.easeInOut(duration: 0.22)) {
-                if toastMessage == msg { toastMessage = nil }
-            }
-        }
     }
 }
 
@@ -2124,70 +1930,6 @@ public struct AIComposeV2SettingsView: View {
                                 }
                             }
 
-                            // 1-Tap Honest Cloud Health Diagnostic
-                            VStack(alignment: .leading, spacing: 8) {
-                                sectionTitle("Kiểm tra kết nối Cloud")
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Button {
-                                        guard !isTestingCloud else { return }
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        isTestingCloud = true
-                                        cloudDiagnostic = nil
-                                        let cfg = viewModel.aiComposeV2Config
-                                        Task {
-                                            let res = await AIComposeV2CloudAdvisor.shared.runConnectionSelfTest(config: cfg)
-                                            await MainActor.run {
-                                                cloudDiagnostic = res
-                                                isTestingCloud = false
-                                            }
-                                        }
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(isTestingCloud ? "Đang kiểm tra API Cloud…" : "Kiểm tra kết nối Cloud ngay")
-                                                    .font(.system(size: 15, weight: .medium))
-                                                    .foregroundColor(.white.opacity(0.94))
-                                                Text("Nhà cung cấp: \(viewModel.geminiService.selectedProvider.displayName)")
-                                                    .font(.system(size: 12, weight: .regular))
-                                                    .foregroundColor(.white.opacity(0.46))
-                                            }
-                                            Spacer()
-                                            if isTestingCloud {
-                                                ProgressView()
-                                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                                    .scaleEffect(0.75)
-                                            } else {
-                                                Image(systemName: "arrow.triangle.2.circlepath")
-                                                    .font(.system(size: 14, weight: .medium))
-                                                    .foregroundColor(.white.opacity(0.72))
-                                            }
-                                        }
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 12)
-                                        .frame(minHeight: 52)
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    if let diag = cloudDiagnostic {
-                                        rowHairline
-                                        HStack(alignment: .top, spacing: 8) {
-                                            Image(systemName: diag.success ? "checkmark.circle" : "exclamationmark.triangle")
-                                                .font(.system(size: 13.5, weight: .medium))
-                                                .foregroundColor(.white.opacity(diag.success ? 0.90 : 0.72))
-                                                .padding(.top, 1)
-                                            Text(diag.messageVietnamese)
-                                                .font(.system(size: 12.5, weight: .regular))
-                                                .foregroundColor(.white.opacity(diag.success ? 0.88 : 0.68))
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 11)
-                                    }
-                                }
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(surfaceColor))
-                            }
-                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 16)

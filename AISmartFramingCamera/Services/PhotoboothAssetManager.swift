@@ -522,29 +522,7 @@ public final class PhotoboothAssetManager: ObservableObject {
             downloadedOnlineIDs.insert(asset.id)
             return cached
         }
-        guard case .online(let urlString) = asset.source,
-              let url = URL(string: urlString) else { return nil }
-
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 14
-        req.setValue("AlignAIStudio/1.0", forHTTPHeaderField: "User-Agent")
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: req)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                  data.count > 128,
-                  let img = UIImage(data: data),
-                  let pngData = img.pngData() else {
-                return nil
-            }
-            let dest = onlineCacheDir.appendingPathComponent("\(asset.id).png")
-            try? pngData.write(to: dest, options: .atomic)
-            storeCachedUIImage(img, forKey: asset.id)
-            downloadedOnlineIDs.insert(asset.id)
-            return img
-        } catch {
-            return nil
-        }
+        return nil
     }
 
     public func downloadOnlinePack(_ pack: PhotoboothOnlinePackCategory) async -> Int {
@@ -757,43 +735,8 @@ public final class PhotoboothAssetManager: ObservableObject {
         isGeneratingAI = true
         defer { isGeneratingAI = false }
 
-        let isOnline = NetworkMonitor.shared.checkConnection().isConnected
-        var cloudFailureReason: String? = nil
-        if isOnline, let geminiKey = activeGoogleGeminiKey() {
-            let srcUI = UIImage(cgImage: cgImage)
-            if let jpegData = Self.resizedJPEGData(srcUI, maxDim: 1024, quality: 0.86),
-               let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/interactions") {
-                let b64 = jpegData.base64EncodedString()
-                let systemPrompt = PhotoboothAISystemPromptEngine.composePortraitSystemPrompt(style: style)
-
-                var req = URLRequest(url: url)
-                req.httpMethod = "POST"
-                req.timeoutInterval = 35
-                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.setValue(geminiKey, forHTTPHeaderField: "x-goog-api-key")
-                req.setValue("2026-05-20", forHTTPHeaderField: "Api-Revision")
-
-                let payload: [String: Any] = [
-                    "model": "gemini-nano-banana-2.1",
-                    "input": [
-                        ["type": "text", "text": systemPrompt],
-                        ["type": "image", "mime_type": "image/jpeg", "data": b64]
-                    ]
-                ]
-                if let body = try? JSONSerialization.data(withJSONObject: payload) {
-                    req.httpBody = body
-                    if let (data, resp) = try? await URLSession.shared.data(for: req),
-                       let http = resp as? HTTPURLResponse {
-                        if http.statusCode == 200,
-                           let outCG = Self.decodeBase64ImageFromInteractionsJSON(data) {
-                            lastStatusMessage = "Đã xử lý chân dung '\(style.displayName)' qua Gemini Photo."
-                            return (outCG, nil)
-                        }
-                        cloudFailureReason = Self.extractAPIErrorMessage(from: data) ?? "HTTP \(http.statusCode)"
-                    }
-                }
-            }
-        }
+        let isOnline = false
+        let cloudFailureReason: String? = nil
 
         // Fallback CoreImage nghệ thuật trên máy khi không có mạng, chưa cấu hình API key, hoặc cloud phản hồi lỗi.
         let ctx = ciContext
@@ -995,86 +938,11 @@ public final class PhotoboothAssetManager: ObservableObject {
     }
 
     private func fetchGeminiImage(prompt: String, apiKey: String) async -> CGImage? {
-        // 1. Try modern Gemini Interactions image generation endpoint (`gemini-nano-banana-2.1`)
-        if let interactionsURL = URL(string: "https://generativelanguage.googleapis.com/v1beta/interactions") {
-            var iReq = URLRequest(url: interactionsURL)
-            iReq.httpMethod = "POST"
-            iReq.timeoutInterval = 26
-            iReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            iReq.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-            iReq.setValue("2026-05-20", forHTTPHeaderField: "Api-Revision")
-            let iPayload: [String: Any] = [
-                "model": "gemini-nano-banana-2.1",
-                "input": [
-                    ["type": "text", "text": prompt]
-                ]
-            ]
-            if let iBody = try? JSONSerialization.data(withJSONObject: iPayload) {
-                iReq.httpBody = iBody
-                if let (iData, iResp) = try? await URLSession.shared.data(for: iReq),
-                   let iHttp = iResp as? HTTPURLResponse, iHttp.statusCode == 200,
-                   let cg = Self.decodeBase64ImageFromInteractionsJSON(iData) {
-                    return cg
-                }
-            }
-        }
-
-        // 2. Fallback to OpenAI-compatible Gemini Photo endpoint (`gemini-2.5-flash-image`)
-        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/openai/images/generations") else { return nil }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.timeoutInterval = 28
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-
-        let payload: [String: Any] = [
-            "model": "gemini-2.5-flash-image",
-            "prompt": prompt,
-            "response_format": "b64_json",
-            "n": 1
-        ]
-        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
-        req.httpBody = body
-
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let arr = obj["data"] as? [[String: Any]],
-                  let b64 = arr.first?["b64_json"] as? String,
-                  let imgData = Data(base64Encoded: b64),
-                  let ui = UIImage(data: imgData) else {
-                return nil
-            }
-            return ui.cgImage
-        } catch {
-            return nil
-        }
+        return nil
     }
 
     private func fetchPollinationsImage(prompt: String, width: Int, height: Int) async -> CGImage? {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove(charactersIn: "/?#%")
-        guard let encoded = prompt.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
-        let seed = Int.random(in: 1000...999999)
-        let urlStr = "https://image.pollinations.ai/prompt/\(encoded)?width=\(width)&height=\(height)&seed=\(seed)&nologo=true"
-        guard let url = URL(string: urlStr) else { return nil }
-
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 25
-        req.setValue("AlignAIStudio/1.0", forHTTPHeaderField: "User-Agent")
-
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                  data.count > 1024,
-                  let ui = UIImage(data: data) else {
-                return nil
-            }
-            return ui.cgImage
-        } catch {
-            return nil
-        }
+        return nil
     }
 
     private nonisolated static func decodeBase64ImageFromInteractionsJSON(_ data: Data) -> CGImage? {

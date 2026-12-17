@@ -6236,23 +6236,11 @@ public final class CameraViewModel: ObservableObject {
         if defaults.object(forKey: "isLivePhotoEnabled") != nil {
             self.isLivePhotoEnabled = defaults.bool(forKey: "isLivePhotoEnabled")
         }
-        // Mặc định ưu tiên Cloud AI khi người dùng đã cấu hình API Key;
-        // nếu chưa có API Key hoặc mất mạng thì tự động dùng Local AI trên máy.
-        if self.geminiService.hasAPIKey {
-            if defaults.object(forKey: "useGeminiForAnalysis") != nil {
-                self.useGeminiForAnalysis = defaults.bool(forKey: "useGeminiForAnalysis")
-            } else {
-                self.useGeminiForAnalysis = true
-            }
-        } else {
-            self.useGeminiForAnalysis = defaults.bool(forKey: "useGeminiForAnalysis")
-        }
-        self.geminiService.onActiveKeyConfigured = { [weak self] hasKey in
+        // FrameLab runs 100% on-device (Cloud AI disabled)
+        self.useGeminiForAnalysis = false
+        self.geminiService.onActiveKeyConfigured = { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self else { return }
-                if hasKey {
-                    self.useGeminiForAnalysis = true
-                }
+                self?.useGeminiForAnalysis = false
             }
         }
         SpatialTrackingEngine.shared.isStreetMode = false
