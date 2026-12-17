@@ -1,0 +1,14 @@
+{
+  "phase": "Phase 1 — Foundation",
+  "agents": {
+    "orchestrator": [
+      "safe-point",
+      "brief",
+      "liveboard",
+      "audit-cleanup",
+      "xcode-prep",
+      "shared-contracts",
+      "handoff"
+    ]
+  }
+}

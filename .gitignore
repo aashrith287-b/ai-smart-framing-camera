@@ -74,4 +74,8 @@ _tmp_*.py
 *.tmp
 .mypy_cache/
 
+# FrameLab Liveboard runtime state
+tools/liveboard/state/
+
+
 

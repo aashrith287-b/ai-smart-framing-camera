@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>FrameLab Liveboard</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0d1117; color: #e6edf3; padding: 20px; }
+  h1 { margin: 0 0 16px; font-size: 18px; color: #8b949e; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; font-weight: 600; }
+  .idle { background: #30363d; color: #8b949e; } .working { background: #1f6feb; color: #fff; }
+  .done { background: #238636; color: #fff; } .blocked,.error { background: #da3633; color: #fff; }
+  .bar { height: 6px; background: #21262d; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+  .fill { height: 100%; background: #58a6ff; }
+  .meta { font-size: 12px; color: #8b949e; margin-bottom: 8px; }
+  pre { margin: 0; background: #0d1117; padding: 8px; border-radius: 6px; font-size: 11px; line-height: 1.4; overflow-x: auto; }
+</style></head>
+<body>
+  <h1 id="phase">FrameLab Liveboard</h1>
+  <div id="grid"></div>
+  <script>
+    const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    async function refresh() {
+      try {
+        const d = await (await fetch('/state')).json();
+        document.getElementById('phase').textContent = d.phase || 'FrameLab Liveboard';
+        document.getElementById('grid').innerHTML = d.agents.map((a) => {
+          const pct = a.total ? Math.round((a.done / a.total) * 100) : 0;
+          return `<div class="card">
+            <div class="row"><strong>${esc(a.id)}</strong><span class="pill ${esc(a.status)}">${esc(a.status)}</span></div>
+            <div class="meta">${esc(a.task || 'Idle')}</div>
+            <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
+            <div class="meta">${a.done}/${a.total} items &middot; ${a.filesCount} files touched</div>
+            <pre>${esc((a.logs || []).join('\n') || 'No logs yet')}</pre>
+          </div>`;
+        }).join('');
+      } catch {}
+    }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body></html>
